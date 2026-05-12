@@ -27,37 +27,49 @@ test(
       timeout: 30000,
     });
 
-    // Snapshot the flow count from the API so we can assert exactly +1 after duplicate
     const authToken = await getAuthToken(request);
-    const listBefore = await request.get("/api/v1/flows/", {
-      headers: { Authorization: authToken },
-    });
-    const countBefore = ((await listBefore.json()) as unknown[]).length;
 
     await page.getByTestId("home-dropdown-menu").first().click();
     // Use the testid (not localized text) so the test does not break under i18n
     await expect(page.getByTestId("btn-duplicate-flow")).toBeVisible({
       timeout: 5000,
     });
-    await page.getByTestId("btn-duplicate-flow").click();
 
-    // Toast appears as soon as the duplicate POST resolves — confirms the action committed
+    // Capture the duplicate's POST response so the assertion scopes to THIS
+    // flow's ID. A global count delta would race against any other @stable
+    // test that creates/deletes a flow during the poll under workers=2.
+    const duplicatePromise = page.waitForResponse((resp) => {
+      const url = new URL(resp.url());
+      return (
+        url.pathname === "/api/v1/flows/" &&
+        resp.request().method() === "POST" &&
+        resp.status() === 201
+      );
+    });
+    await page.getByTestId("btn-duplicate-flow").click();
+    const duplicateFlow = (await (await duplicatePromise).json()) as {
+      id: string;
+      name: string;
+    };
+
+    // Toast confirms the UI committed
     await expect(page.getByText(/duplicated successfully/i).last()).toBeVisible(
       { timeout: 10000 },
     );
 
-    // Confirm exactly one new flow exists in the database (not a no-op or a double-create)
-    await expect
-      .poll(
-        async () => {
-          const res = await request.get("/api/v1/flows/", {
-            headers: { Authorization: authToken },
-          });
-          return ((await res.json()) as unknown[]).length;
-        },
-        { timeout: 10000, intervals: [500, 1000, 2000] },
-      )
-      .toBe(countBefore + 1);
+    try {
+      // Verify via API that the specific duplicated flow persisted server-side
+      const getRes = await request.get(`/api/v1/flows/${duplicateFlow.id}`, {
+        headers: { Authorization: authToken },
+      });
+      expect(getRes.status()).toBe(200);
+      const fetched = (await getRes.json()) as { name: string };
+      expect(fetched.name).toMatch(/Basic Prompting/);
+    } finally {
+      await request.delete(`/api/v1/flows/${duplicateFlow.id}`, {
+        headers: { Authorization: authToken },
+      });
+    }
   },
 );
 
@@ -99,7 +111,13 @@ test(
         headers: { Authorization: authToken },
       });
       expect(listRes.status()).toBe(200);
-      const flowList = (await listRes.json()) as Array<{ id: string }>;
+      const flowsRaw = await listRes.json();
+      // Normalize the list shape for consistency with api-flows-crud.spec.ts:60 —
+      // current Langflow returns a bare array, but the codebase guards against the
+      // wrapped `{ flows: [...] }` shape that older versions used.
+      const flowList = (
+        Array.isArray(flowsRaw) ? flowsRaw : (flowsRaw?.flows ?? [])
+      ) as Array<{ id: string }>;
       expect(flowList.some((f) => f.id === original.id)).toBe(true);
       expect(flowList.some((f) => f.id === duplicate.id)).toBe(true);
     } finally {

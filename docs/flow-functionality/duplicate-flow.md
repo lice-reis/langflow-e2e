@@ -30,10 +30,13 @@ API test: `@release` `@workspace` `@api` `@stable`
 2. Click `side_nav_options_all-templates`, then click the `Basic Prompting` heading to open the template (which creates a new flow)
 3. Wait for `sidebar-search-input` to confirm the editor loaded; navigate back via `icon-ChevronLeft`
 4. Wait for the first `home-dropdown-menu` to be visible
-5. Capture the current flow count via `GET /api/v1/flows/`
-6. Click the first `home-dropdown-menu`, wait for `btn-duplicate-flow` and click it
-7. Assert the toast `/duplicated successfully/i` renders
-8. Poll `GET /api/v1/flows/` until the count equals `countBefore + 1` (timeout 10s)
+5. Acquire a Bearer token via `getAuthToken(request)`
+6. Click the first `home-dropdown-menu`, wait for `btn-duplicate-flow`
+7. Register `page.waitForResponse` for `POST /api/v1/flows/ → 201`, then click `btn-duplicate-flow`
+8. Capture the new flow's `id` from the intercepted POST response
+9. Assert the toast `/duplicated successfully/i` renders
+10. `GET /api/v1/flows/{id}` for the captured id — expect `200` and `name` matching `/Basic Prompting/`
+11. Cleanup: `DELETE /api/v1/flows/{id}` in a `finally` block
 
 ### API test — `duplicate flow via API auto-suffixes the name on collision`
 
@@ -50,8 +53,10 @@ API test: `@release` `@workspace` `@api` `@stable`
 The UI test must:
 
 - Use `getByTestId("btn-duplicate-flow")`, **not** `getByText(/duplicate/i)` — i18n-proof
-- Snapshot the flow count via API before duplicate and assert exactly `+1` after — `count > 1` would always be true on a populated database (the home page lists 100+ flows in development environments)
+- Capture the duplicate's `id` from the intercepted `POST /api/v1/flows/` response and assert by ID (parallel-safe). A global count delta (`countBefore + 1`) would race against any other `@stable` test that creates or deletes a flow during the assertion under `workers: 2` in CI.
+- Verify the captured flow exists server-side via `GET /api/v1/flows/{id}` and that its name still matches `Basic Prompting` — guards against a no-op (no flow created) or a wrong-flow scenario (some other POST intercepted)
 - Assert the success toast renders, confirming the action committed (not just the click landed)
+- Cleanup the duplicated flow via `DELETE` in `finally` so the test does not leak state across runs
 
 The API test must assert **all** of:
 
@@ -104,4 +109,5 @@ The API test must assert **all** of:
 - The previous version of this spec asserted only `count > 1` after duplicate, which is essentially always true once any flow exists in the database — a near-empty assertion that would pass even if duplicate silently failed and only the original was visible.
 - The previous API test manually constructed `${originalName} (copy)` as the duplicate name, bypassing the actual collision logic the backend implements. This spec rewrites the test to POST with the **same** name twice, which is what the UI duplicate hook actually triggers, and asserts the server's auto-suffix instead.
 - Empirical confirmation of the auto-suffix format (` (1)`, with a leading space) was captured by a direct `curl` round-trip against the running backend. The regex `^${originalName} \(\d+\)$` reflects that exact format.
-- The UI test mixes UI action (click) with API verification (count delta). This is intentional: counting cards on the home page is unreliable when the user has 100+ flows (paginated to 12 per page), so the API is the source of truth for the count assertion.
+- The UI test scopes its assertion to the specific duplicate's id by intercepting the `POST /api/v1/flows/` response via `page.waitForResponse`. An earlier draft used a global `countBefore + 1` delta, but under the `@stable` weekly workflow (`CI=true` → `workers: 2`) any other test creating or deleting a flow concurrently would race the assertion. ID-scoped verification is parallel-safe.
+- The API test normalizes `GET /api/v1/flows/` with `Array.isArray(raw) ? raw : (raw?.flows ?? [])` to mirror `api-flows-crud.spec.ts`. Current Langflow returns a bare array, but the codebase guards against the wrapped `{ flows: [...] }` shape that older versions used.
