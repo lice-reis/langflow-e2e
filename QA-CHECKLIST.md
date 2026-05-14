@@ -3,7 +3,7 @@
 > **Repository:** `C:/QAx/langflow-playwright/langflow-e2e`
 > **Tests:** `tests/tests-automations/regression/`
 > **Config:** `playwright.config.ts`
-> **Last updated:** 2026-05-13
+> **Last updated:** 2026-05-14
 
 ---
 
@@ -201,6 +201,12 @@
 - [x] Headers table accepts key + value cell entries via inspector → `core-components/api-request-component-regression.spec.ts`
 - [x] cURL tab switches mode and exposes the cURL input field → `core-components/api-request-component-regression.spec.ts`
 - [x] cURL parser auto-fills URL field and executes the GET, returning 200 → `core-components/api-request-component-regression.spec.ts`
+- [x] SSRF protection blocks IPv4 loopback (127.0.0.1) → `core-components/api-request-ssrf-protection.spec.ts`
+- [x] SSRF protection blocks cloud metadata endpoint (169.254.169.254) → `core-components/api-request-ssrf-protection.spec.ts`
+- [x] SSRF protection blocks RFC1918 private network (192.168.x.x) → `core-components/api-request-ssrf-protection.spec.ts`
+- [x] SSRF protection blocks IPv6 loopback ([::1]) → `core-components/api-request-ssrf-protection.spec.ts`
+- [x] SSRF protection allows public host (httpbin.org positive control) → `core-components/api-request-ssrf-protection.spec.ts`
+- [x] SSRF protection honors LANGFLOW_SSRF_ALLOWED_HOSTS allowlist → `core-components/api-request-ssrf-protection.spec.ts`
 - [ ] Body table key + value entries (body field is `advanced=True`)
 - [ ] Flow state persisted in database after autosave
 
@@ -706,7 +712,7 @@
 |--------|-------|-----------------|------------------------|---------------------|---------------------|
 | `api/flows/` — REST API | 21 | 4 | 17 | 0 | 0 |
 | `core-components/` — Component Config | 22 | 1 | 19 | 0 | 2 |
-| `core-components/` — Core Components | 67 | 59 | 3 | 1 | 4 |
+| `core-components/` — Core Components | 73 | 65 | 3 | 1 | 4 |
 | `core-functionality/auth/` | 19 | 0 | 18 | 0 | 1 |
 | `core-functionality/knowledge-ingestion/` | 8 | 0 | 4 | 0 | 4 |
 | `core-functionality/llm-agents/` | 40 | 13 | 2 | 0 | 25 |
@@ -720,7 +726,7 @@
 | `mcp/server/` | 7 | 0 | 3 | 0 | 4 |
 | `ui-ux/` — Canvas | 43 | 2 | 39 | 1 | 1 |
 | `ui-ux/` — Settings | 5 | 1 | 3 | 1 | 0 |
-| **TOTAL** | **408** | **132 (32%)** | **215 (53%)** | **7 (2%)** | **54 (13%)** |
+| **TOTAL** | **414** | **138 (33%)** | **215 (52%)** | **7 (2%)** | **54 (13%)** |
 
 > Note: `Validated [x]` counts checklist bullets, not `test()` calls. The
 > `@stable` tag is per-`test()`, and a single `@stable` test may map to
