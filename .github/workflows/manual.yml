@@ -74,6 +74,7 @@ jobs:
           LANGFLOW_SUPERUSER: langflow
           LANGFLOW_SUPERUSER_PASSWORD: langflow
           LANGFLOW_DEACTIVATE_TRACING: "true"
+          LANGFLOW_SSRF_ALLOWED_HOSTS: "localhost,127.0.0.1"
         options: >-
           --health-cmd "curl -f http://localhost:7860/health_check || exit 1"
           --health-interval 15s
