@@ -23,7 +23,7 @@
 8. [Component Updates](#8-component-updates)
 9. [Core Components — Chat Input/Output](#9-core-components--chat-inputoutput)
 10. [Core Components — Prompt Template](#10-core-components--prompt-template)
-11. [Core Components — API Request](#11-core-components--api-request)
+11. [Core Components — API Request](#11-core-components--api-request) *(11.1–11.19 — includes SSRF protection scenarios)*
 12. [Core Components — Webhook](#12-core-components--webhook)
 13. [Core Components — Agent](#13-core-components--agent) *(13.1–13.13 — includes new provider, memory, tools and output scenarios)*
 14. [Authentication — Login and Logout](#14-authentication--login-and-logout)
@@ -661,6 +661,81 @@
 4. Run the component and assert the output Data contains `200`, the echoed URL, `status_code`, and `result`.
 
 **Validation:** The cURL parser extracts the URL from the command and feeds the run end-to-end.
+
+---
+
+### 11.14 SSRF protection blocks IPv4 loopback (127.0.0.1) `[x]`
+
+**Step by step:**
+
+1. Create a temporary API key via `POST /api/v1/api_key/`.
+2. Import the fixture flow (`ChatInput → APIRequest → ChatOutput`) via `POST /api/v1/flows/` using the API key.
+3. Call `POST /api/v1/run/{flowId}` with `tweaks: { "<APIRequest node id>": { urls: ["http://127.0.0.1:80/"] } }`.
+4. Assert response status is 200 and body contains the literal substring `"SSRF Protection"`.
+
+**Validation:** The body MUST contain `"SSRF Protection"`. If absent, the protection is failing or the marker has drifted — investigate.
+
+---
+
+### 11.15 SSRF protection blocks cloud metadata endpoint (169.254.169.254) `[x]`
+
+**Step by step:**
+
+1–2. Same as 11.14.
+3. URL injected: `http://169.254.169.254/latest/meta-data/`.
+4. Assert response contains `"SSRF Protection"`.
+
+**Validation:** Same as 11.14. This is the AWS/GCP/Azure metadata endpoint — a critical SSRF target.
+
+---
+
+### 11.16 SSRF protection blocks RFC1918 private network (192.168.1.1) `[x]`
+
+**Step by step:**
+
+1–2. Same as 11.14.
+3. URL injected: `http://192.168.1.1/`.
+4. Assert response contains `"SSRF Protection"`.
+
+**Validation:** Same as 11.14.
+
+---
+
+### 11.17 SSRF protection blocks IPv6 loopback ([::1]) `[x]`
+
+**Step by step:**
+
+1–2. Same as 11.14.
+3. URL injected: `http://[::1]/`.
+4. Assert response contains `"SSRF Protection"`.
+
+**Validation:** Same as 11.14. The IPv6 form must be blocked separately from the IPv4 form.
+
+---
+
+### 11.18 SSRF protection allows public host (httpbin.org positive control) `[x]`
+
+**Step by step:**
+
+1–2. Same as 11.14.
+3. URL injected: `https://httpbin.org/get`.
+4. Assert response status is 200, body does NOT contain `"SSRF Protection"`, and body contains `"httpbin.org"`.
+
+**Validation:** Proves the block is targeted. Requires public internet — failure indicates either an outage or that the protection is over-broad.
+
+---
+
+### 11.19 SSRF protection honors LANGFLOW_SSRF_ALLOWED_HOSTS allowlist `[x]`
+
+**Precondition:** Langflow started with `LANGFLOW_SSRF_ALLOWED_HOSTS=localhost,127.0.0.1` (defaulted in start scripts and CI).
+
+**Step by step:**
+
+1–2. Same as 11.14.
+3. URL injected: `http://localhost:7860/health_check`.
+4. Assert response status is 200, body does NOT contain `"SSRF Protection"`, and body contains `"status":"ok"`.
+
+**Validation:** Proves the env var allowlist takes effect end-to-end. Without the env var the test fails with a message that names the env var explicitly.
 
 ---
 
