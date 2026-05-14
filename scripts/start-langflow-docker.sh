@@ -22,6 +22,7 @@ docker run -d \
   -e LANGFLOW_SUPERUSER="${LANGFLOW_SUPERUSER:-langflow}" \
   -e LANGFLOW_SUPERUSER_PASSWORD="${LANGFLOW_SUPERUSER_PASSWORD:-langflow}" \
   -e LANGFLOW_DEACTIVATE_TRACING=true \
+  -e LANGFLOW_SSRF_ALLOWED_HOSTS="${LANGFLOW_SSRF_ALLOWED_HOSTS:-localhost,127.0.0.1}" \
   "${IMAGE}"
 
 echo "Waiting for Langflow to be ready (up to 120s)..."
